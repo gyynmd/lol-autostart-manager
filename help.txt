@@ -1,0 +1,84 @@
+﻿LOL 开机自启动拦截说明及恢复方法
+生成日期：2026-12-17
+处理者：DSH 助手
+
+============================================================
+一、处理了什么
+============================================================
+症状：
+  每次启动 D:\Game\League of Legends\TCLS\client.exe 后，
+  注册表都会自动出现自启动项：
+  HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run
+    Client_26 = D:\Game\League of Legends\Launcher\startup_runner.exe
+  手动删除后，下次启动 client.exe 又会被重新写入。
+
+原因：
+  LOL 国服登录程序 client.exe 以管理员权限运行，每次启动都会
+  主动写入上面这个开机自启项，程序本身没有提供关闭开关。
+
+已做的处理：
+  1. 删除了注册表值 Client_26。
+  2. 对注册表键
+     HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run
+     添加了一条针对用户 YUI\Yui 的"拒绝 设置值(SetValue)"权限，
+     使 client.exe（即使以管理员身份运行）也无法再写入该键。
+  3. 保留了
+     HKLM\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run32
+     中 Client_26 原有的"已禁用"记录，作为第二道保险。
+
+处理结果：
+  启动 client.exe 后不再生成 Client_26 自启动项。已实测拦截生效。
+
+============================================================
+二、副作用
+============================================================
+因为拒绝权限是加在整个"32 位 Run 注册表键"上的，所以：
+
+  * 当前用户下，任何 32 位程序或安装程序想为"所有用户"添加开机
+    自启动项时，写入会失败（可能表现为安装器提示写入失败，或被
+    静默跳过）。不影响程序正常运行，也不影响 64 位程序的 Run 键。
+  * 用任务管理器删除这个键下的其他启动项时，也可能提示没有权限。
+
+============================================================
+三、恢复方法（撤销屏蔽）
+============================================================
+需要管理员权限。步骤：
+  1. 按 Win + X，选择"终端(管理员)"或"Windows PowerShell(管理员)"。
+  2. 复制并粘贴下面整段命令，按回车执行（看到没有报错即可）：
+
+$kp='Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run'
+$sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User
+$k=[Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($kp,[Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree,[System.Security.AccessControl.RegistryRights]::ChangePermissions)
+$acl=$k.GetAccessControl()
+$rule=New-Object System.Security.AccessControl.RegistryAccessRule($sid,[System.Security.AccessControl.RegistryRights]::SetValue,[System.Security.AccessControl.InheritanceFlags]::None,[System.Security.AccessControl.PropagationFlags]::None,[System.Security.AccessControl.AccessControlType]::Deny)
+$acl.RemoveAccessRule($rule) | Out-Null
+$k.SetAccessControl($acl)
+$k.Close()
+
+  3. 恢复后，下次启动 client.exe 时它会重新写入 Client_26 自启动项。
+     如果还希望立刻恢复这个值，可在管理员 PowerShell 中执行：
+
+reg add "HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run" /v Client_26 /t REG_SZ /d "D:\Game\League of Legends\Launcher\startup_runner.exe" /f
+
+============================================================
+四、想再次屏蔽时
+============================================================
+在管理员 PowerShell 中先删除注册表值，再执行下面的命令加回拒绝权限
+（顺序不能反：加上拒绝权限后，当前用户就无法再删除这个值了）：
+
+reg delete "HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run" /v Client_26 /f
+
+$kp='Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run'
+$sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User
+$k=[Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($kp,[Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree,[System.Security.AccessControl.RegistryRights]::ChangePermissions)
+$acl=$k.GetAccessControl()
+$rule=New-Object System.Security.AccessControl.RegistryAccessRule($sid,[System.Security.AccessControl.RegistryRights]::SetValue,[System.Security.AccessControl.InheritanceFlags]::None,[System.Security.AccessControl.PropagationFlags]::None,[System.Security.AccessControl.AccessControlType]::Deny)
+$acl.AddAccessRule($rule)
+$k.SetAccessControl($acl)
+$k.Close()
+
+============================================================
+五、备注
+============================================================
+* 本文件只做说明和留档，删除它不影响任何功能。
+* 恢复操作需要管理员权限；普通权限会提示"拒绝访问"。
