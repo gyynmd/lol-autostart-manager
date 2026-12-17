@@ -31,7 +31,7 @@ HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run
 
 ## 使用
 
-1. 从本仓库的 **Releases** 下载 `LOL开机自启管理.exe`
+1. 从 [Releases](https://github.com/gyynmd/lol-autostart-manager/releases) 下载 `LOL-Autostart-Manager.exe`（发布页显示名称为“LOL开机自启管理.exe”）
 2. 双击运行，在 UAC 提示中点击“是”
 3. 点击“屏蔽开机自启”
 4. 之后正常启动游戏即可；需要撤销时点击“恢复默认（撤销屏蔽）”
